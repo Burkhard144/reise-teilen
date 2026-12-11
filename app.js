@@ -56,7 +56,7 @@ function render(d) {
       (e.text ? '<div class="text">' + esc(e.text) + '</div>' : '');
     if (e.media && e.media.length) {
       html += '<div class="grid">' + e.media.map(m => {
-        const k = gallery.push({ m: m, cap: title }) - 1;
+        const k = gallery.push({ m: m, cap: title, e: i }) - 1;
         return '<button data-g="' + k + '" aria-label="' + (isVideo(m) ? 'Video' : 'Foto') + ' öffnen"><img loading="lazy" alt="" src="' + thumb(m.id, 400) + '">' +
           (isVideo(m) ? '<span class="vid">▶ Video</span>' : '') + '</button>';
       }).join('') + '</div>';
@@ -105,14 +105,22 @@ function focusEntry(i) {
 }
 
 // ---------- Großansicht ----------
+// nur die Fotos DIESES Eintrags blättern, nicht alle Fotos der Reise
+function step(d) {
+  const grp = gallery.map((g, k) => k).filter(k => gallery[k].e === gallery[gi].e);
+  const p = grp.indexOf(gi);
+  show(grp[(p + d + grp.length) % grp.length]);
+}
 function show(k) {
-  if (!gallery.length) return;
-  gi = (k + gallery.length) % gallery.length;
+  if (!gallery.length || !gallery[k]) return;
+  gi = k;
   const g = gallery[gi];
+  const grp = gallery.filter(x => x.e === g.e), pos = grp.indexOf(g);
   $('#lbBody').innerHTML = isVideo(g.m)
     ? '<iframe src="https://drive.google.com/file/d/' + encodeURIComponent(g.m.id) + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>'
     : '<img alt="" src="' + thumb(g.m.id, 2000) + '">';
-  $('#lbCap').textContent = g.cap + ' · ' + (gi + 1) + ' / ' + gallery.length;
+  $('#lbCap').textContent = g.cap + (grp.length > 1 ? ' · ' + (pos + 1) + ' / ' + grp.length : '');
+  document.querySelectorAll('#lb .p, #lb .n').forEach(b => { b.style.display = grp.length > 1 ? '' : 'none'; });
   $('#lb').classList.add('open');
 }
 function closeLb() { $('#lb').classList.remove('open'); $('#lbBody').innerHTML = ''; }
@@ -126,20 +134,20 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.closest('#lb .x')) closeLb();
-  else if (e.target.closest('#lb .p')) show(gi - 1);
-  else if (e.target.closest('#lb .n')) show(gi + 1);
+  else if (e.target.closest('#lb .p')) step(-1);
+  else if (e.target.closest('#lb .n')) step(1);
   else if (e.target.id === 'lb') closeLb();
 });
 document.addEventListener('keydown', e => {
   if (!$('#lb').classList.contains('open')) return;
-  if (e.key === 'Escape') closeLb(); else if (e.key === 'ArrowLeft') show(gi - 1); else if (e.key === 'ArrowRight') show(gi + 1);
+  if (e.key === 'Escape') closeLb(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
 });
 let tx = null;
 $('#lb').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
 $('#lb').addEventListener('touchend', e => {
   if (tx == null) return;
   const dx = e.changedTouches[0].clientX - tx; tx = null;
-  if (Math.abs(dx) > 50) show(gi + (dx < 0 ? 1 : -1));
+  if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
 }, { passive: true });
 
 // ---------- Beispiel (?demo=1) ----------
